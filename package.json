@@ -6,7 +6,7 @@
     "pi-package"
   ],
   "license": "MIT",
-  "author": "Amos Blomqvist",
+  "author": "kevinjel",
   "repository": {
     "type": "git",
     "url": "https://github.com/amosblomqvist/pi-interactive-subagents"
