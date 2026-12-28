@@ -232,9 +232,17 @@ export async function readScreenAsync(surface: string, lines = 50): Promise<stri
 /**
  * Close a pane.
  */
+export function isMissingPaneError(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("can't find pane:");
+}
+
 export function closeSurface(surface: string): void {
   requireTmux();
-  execFileSync("tmux", ["kill-pane", "-t", surface], { encoding: "utf8" });
+  try {
+    execFileSync("tmux", ["kill-pane", "-t", surface], { encoding: "utf8" });
+  } catch (error) {
+    if (!isMissingPaneError(error)) throw error;
+  }
   rebalanceSurfaces();
 }
 
@@ -269,7 +277,7 @@ function interpretExitSidecar(data: any): PollResult {
   return { reason: "done", exitCode: 0 };
 }
 
-export const __pollForExitTest__ = { interpretExitSidecar };
+export const __pollForExitTest__ = { interpretExitSidecar, pollForExitWithScreenReader };
 
 /**
  * Poll until the subagent exits. Checks for a `.exit` sidecar file first
@@ -285,6 +293,20 @@ export async function pollForExit(
     sentinelFile?: string;
     onTick?: (elapsed: number) => void;
   },
+): Promise<PollResult> {
+  return pollForExitWithScreenReader(surface, signal, options, readScreenAsync);
+}
+
+async function pollForExitWithScreenReader(
+  surface: string,
+  signal: AbortSignal,
+  options: {
+    interval: number;
+    sessionFile?: string;
+    sentinelFile?: string;
+    onTick?: (elapsed: number) => void;
+  },
+  readScreen: typeof readScreenAsync,
 ): Promise<PollResult> {
   const start = Date.now();
 
@@ -316,12 +338,12 @@ export async function pollForExit(
 
     // Slow path: read terminal screen for sentinel (crash detection)
     try {
-      const screen = await readScreenAsync(surface, 5);
+      const screen = await readScreen(surface, 5);
       const match = screen.match(/__SUBAGENT_DONE_(\d+)__/);
       if (match) {
         return { reason: "sentinel", exitCode: parseInt(match[1], 10) };
       }
-    } catch {
+    } catch (err) {
       // Surface may have been destroyed — check if .exit file appeared in the meantime
       if (options.sessionFile) {
         try {
@@ -333,6 +355,11 @@ export async function pollForExit(
           }
         } catch {}
       }
+      return {
+        reason: "error",
+        exitCode: 1,
+        errorMessage: `Unable to read subagent terminal: ${err instanceof Error ? err.message : String(err)}`,
+      };
     }
 
     const elapsed = Math.floor((Date.now() - start) / 1000);

@@ -30,7 +30,7 @@ import {
   summarizeSessionStats,
 } from "../pi-extension/subagents/session.ts";
 
-import { shellEscape } from "../pi-extension/subagents/tmux.ts";
+import { isMissingPaneError, shellEscape } from "../pi-extension/subagents/tmux.ts";
 import {
   advanceStatusState,
   capStatusLines,
@@ -1184,18 +1184,16 @@ describe("subagent discovery", () => {
     }
   });
 
-  it("worker is granted the spawning toolset restricted to scout and researcher", () => {
+  it("worker cannot spawn other agents", () => {
     const worker = testApi.loadAgentDefaults("worker");
-    assert.ok(worker, "expected bundled worker to be discoverable");
-    assert.deepEqual(worker.subagentAgents, ["scout", "researcher"]);
+    assert.ok(worker, "expected worker profile to be discoverable");
+    assert.equal(worker.subagentAgents, undefined);
 
-    const allowlist = testApi.buildSubagentToolAllowlist(worker.tools, { grantSpawning: true });
-    assert.ok(allowlist, "expected an allowlist");
-    const tools = new Set(allowlist!.split(","));
+    const allowlist = testApi.buildSubagentToolAllowlist(worker.tools);
+    const tools = new Set((allowlist ?? "").split(","));
     for (const t of ["subagent", "subagent_message", "subagents_list"]) {
-      assert.ok(tools.has(t), `expected spawning tool ${t} in worker allowlist`);
+      assert.equal(tools.has(t), false, `worker must not have spawning tool ${t}`);
     }
-    assert.ok(tools.has("bash"), "expected worker to keep bash");
   });
 
   it("scout and researcher are not granted spawning tools", () => {
@@ -1209,7 +1207,8 @@ describe("subagent discovery", () => {
   it("getToolExtensionPath maps custom tools and skips built-ins", () => {
     assert.equal(testApi.getToolExtensionPath("read"), undefined);
     assert.equal(testApi.getToolExtensionPath("bash"), undefined);
-    assert.ok(testApi.getToolExtensionPath("web_search")?.endsWith("web-search/index.ts"));
+    assert.ok(testApi.getToolExtensionPath("web_search")?.endsWith("@tavily/pi-extension/index.ts"));
+    assert.ok(testApi.getToolExtensionPath("web_fetch")?.endsWith("@tavily/pi-extension/index.ts"));
     assert.ok(testApi.getToolExtensionPath("safe_bash")?.endsWith("tools/safe-bash.ts"));
     // Spawning tools are registered by this extension itself.
     assert.ok(testApi.getToolExtensionPath("subagent")?.endsWith("index.ts"));
@@ -2142,6 +2141,9 @@ describe("subagent interruption", () => {
       const ambiguous = testApi.resolveRunningByName("Worker");
       assert.match(ambiguous.error, /Ambiguous subagent name/);
 
+      const byId = testApi.resolveRunningByName("b2");
+      assert.equal(byId.running.id, "b2");
+
       const missing = testApi.resolveRunningByName("Ghost");
       assert.match(missing.error, /No running subagent named "Ghost"/);
     } finally {
@@ -2653,6 +2655,11 @@ describe("subagent display helpers", () => {
 });
 
 describe("tmux.ts", () => {
+  it("ignores a kill-pane error only when the pane is already missing", () => {
+    assert.equal(isMissingPaneError(new Error("Command failed: tmux kill-pane -t %12\\ncan't find pane: %12")), true);
+    assert.equal(isMissingPaneError(new Error("tmux server is not running")), false);
+  });
+
   describe("shellEscape", () => {
     it("wraps in single quotes", () => {
       assert.equal(shellEscape("hello"), "'hello'");

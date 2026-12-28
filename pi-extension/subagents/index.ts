@@ -216,9 +216,10 @@ function getToolExtensionPath(tool: string): string | undefined {
     return fileURLToPath(import.meta.url);
   }
   const extBase = join(getAgentConfigDir(), "extensions");
+  const tavilyExtension = join(getAgentConfigDir(), "npm", "node_modules", "@tavily", "pi-extension", "index.ts");
   const map: Record<string, string> = {
-    web_search: join(extBase, "web-search", "index.ts"),
-    web_fetch: join(extBase, "web-fetch", "index.ts"),
+    web_search: tavilyExtension,
+    web_fetch: tavilyExtension,
     video_extract: join(extBase, "video-extract", "index.ts"),
     youtube_search: join(extBase, "youtube-search", "index.ts"),
     google_image_search: join(extBase, "google-image-search", "index.ts"),
@@ -544,6 +545,13 @@ function formatWidgetRightLabel(snapshot: StatusSnapshot): string {
   const detail = snapshot.statusLabel ? ` · ${snapshot.statusLabel}` : "";
   const duration = snapshot.snapshotProblemText ? ` ${snapshot.snapshotProblemText}` : "";
   return ` stalled${detail}${duration} `;
+}
+
+function formatWatcherError(err: unknown, cleanupError?: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  if (cleanupError === undefined) return message;
+  const cleanupMessage = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+  return `${message}; pane cleanup retry failed: ${cleanupMessage}`;
 }
 
 function resolveResultPresentation(
@@ -977,7 +985,9 @@ function resolveRunningByName(name: string):
     return { error: "Provide the exact display name of a running subagent." };
   }
 
-  const matches = Array.from(runningSubagents.values()).filter((running) => running.name === requestedName);
+  const matches = Array.from(runningSubagents.values()).filter(
+    (running) => running.name === requestedName || running.id === requestedName,
+  );
   if (matches.length === 1) return { running: matches[0] };
   if (matches.length === 0) {
     const names = Array.from(runningSubagents.values()).map((r) => r.name);
@@ -1140,6 +1150,7 @@ export const __test__ = {
   steerSubagent,
   handleSubagentSteer,
   resolveResultPresentation,
+  formatWatcherError,
   resolveResumeLaunchBehavior,
   runningSubagents,
   formatElapsed,
@@ -1613,29 +1624,33 @@ async function watchSubagent(
       ...(stats ? { stats } : {}),
     };
   } catch (err: any) {
+    let cleanupError: unknown;
     try {
       closeSurface(surface);
-    } catch {}
+    } catch (closeErr) {
+      cleanupError = closeErr;
+    }
     runningSubagents.delete(running.id);
+    const errorMessage = formatWatcherError(err, cleanupError);
 
     if (signal.aborted) {
       return {
         name,
         task,
-        summary: "Subagent cancelled.",
+        summary: cleanupError ? `Subagent cancelled. Pane cleanup failed: ${errorMessage}` : "Subagent cancelled.",
         exitCode: 1,
         elapsed: Math.floor((Date.now() - startTime) / 1000),
-        error: "cancelled",
+        error: cleanupError ? errorMessage : "cancelled",
         sessionFile,
       };
     }
     return {
       name,
       task,
-      summary: `Subagent error: ${err?.message ?? String(err)}`,
+      summary: `Subagent error: ${errorMessage}`,
       exitCode: 1,
       elapsed: Math.floor((Date.now() - startTime) / 1000),
-      error: err?.message ?? String(err),
+      error: errorMessage,
     };
   }
 }
