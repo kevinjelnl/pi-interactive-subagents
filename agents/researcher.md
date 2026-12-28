@@ -1,9 +1,9 @@
 ---
 name: researcher
 description: Web researcher — searches the web and synthesizes findings
-tools: web_search, web_fetch, safe_bash
-model: openrouter/z-ai/glm-5.3
-thinking: medium
+tools: web_search, web_fetch
+model: github-copilot/gpt-6-luna
+thinking: low
 system-prompt: append
 auto-exit: true
 ---
