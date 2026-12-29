@@ -1247,15 +1247,7 @@ async function launchSubagent(
   // ── Pi CLI path ──
 
   // Build pi command
-  const parts: string[] = [
-    "pass-cli",
-    "run",
-    "--no-masking",
-    "--env-file",
-    shellEscape(SECRETS_ENV_FILE),
-    "--",
-    "pi",
-  ];
+  const parts: string[] = ["pi"];
   parts.push("--session", shellEscape(subagentSessionFile));
 
   const subagentDonePath = join(SUBAGENTS_DIR, "subagent-done.ts");
@@ -1301,7 +1293,9 @@ async function launchSubagent(
 
   if (resolvedAgentDir) {
     envParts.push(`PI_CODING_AGENT_DIR=${shellEscape(resolvedAgentDir)}`);
+
   }
+    if (existsSync(SECRETS_ENV_FILE)) envParts.push(`TAVILY_API_KEY="$(pass-cli run --no-masking --env-file ${shellEscape(SECRETS_ENV_FILE)} -- printenv TAVILY_API_KEY)"`);
 
   if (grantSpawning && agentDefs?.subagentAgents) {
     envParts.push(`PI_SUBAGENT_ALLOWED=${shellEscape(agentDefs.subagentAgents.join(","))}`);
@@ -2033,17 +2027,8 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         await new Promise<void>((resolve) => setTimeout(resolve, getShellReadyDelayMs()));
 
         // Build pi resume command
-        const parts = [
-          "pass-cli",
-          "run",
-          "--no-masking",
-          "--env-file",
-          shellEscape(SECRETS_ENV_FILE),
-          "--",
-          "pi",
-          "--session",
-          shellEscape(sessionPath),
-        ];
+        const parts = ["pi", "--session",
+          shellEscape(sessionPath)];
 
         // Load subagent-done extension so the agent can self-terminate if needed
         const subagentDonePath = join(SUBAGENTS_DIR, "subagent-done.ts");
@@ -2082,7 +2067,9 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         const resumeAgentDir = loadout.agentDir ?? process.env.PI_CODING_AGENT_DIR ?? null;
         if (resumeAgentDir) {
           resumeEnvParts.push(`PI_CODING_AGENT_DIR=${shellEscape(resumeAgentDir)}`);
+
         }
+          if (existsSync(SECRETS_ENV_FILE)) resumeEnvParts.push(`TAVILY_API_KEY="$(pass-cli run --no-masking --env-file ${shellEscape(SECRETS_ENV_FILE)} -- printenv TAVILY_API_KEY)"`);
         if (loadout.spawnable && loadout.spawnable.length > 0) {
           resumeEnvParts.push(`PI_SUBAGENT_ALLOWED=${shellEscape(loadout.spawnable.join(","))}`);
         }
