@@ -1,7 +1,7 @@
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, existsSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { visibleWidth } from "@mariozechner/pi-tui";
@@ -1183,8 +1183,28 @@ describe("subagent discovery", () => {
 
     const allowlist = testApi.buildSubagentToolAllowlist(worker.tools);
     const tools = new Set((allowlist ?? "").split(","));
+    assert.equal(tools.has("safe_bash"), true, "worker must be granted safe_bash");
+    assert.equal(tools.has("bash"), false, "worker must not be granted the built-in bash tool");
     for (const t of ["subagent", "subagent_message", "subagents_list"]) {
       assert.equal(tools.has(t), false, `worker must not have spawning tool ${t}`);
+    }
+  });
+
+  it("bundled agents allow shell tools they instruct using, and never allow built-in bash", () => {
+    const agentsDir = join(dirname(fileURLToPath(import.meta.url)), "../agents");
+    for (const file of readdirSync(agentsDir).filter((file) => file.endsWith(".md"))) {
+      const name = file.slice(0, -3);
+      const definition = testApi.loadAgentDefaults(name);
+      assert.ok(definition, `expected bundled agent ${name} to be discoverable`);
+
+      const tools = new Set((testApi.buildSubagentToolAllowlist(definition.tools) ?? "").split(","));
+      assert.equal(tools.has("bash"), false, `${name} must not allow built-in bash`);
+
+      const body = readFileSync(join(agentsDir, file), "utf8").replace(/^---[\s\S]*?---\s*/, "");
+      const shellTools = [...body.matchAll(/\bUse\s+`?(safe_bash|bash)`?\s+(?:for|to)\b[^.\n]*(?:shell|command)/gi)];
+      for (const [, tool] of shellTools) {
+        assert.equal(tools.has(tool), true, `${name} references ${tool} for shell use but does not allow it`);
+      }
     }
   });
 

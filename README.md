@@ -77,8 +77,8 @@ If the reply arrives while the sub-agent is still mid-turn, it is absorbed into 
 | Agent | Model | Tools | Role |
 | ----- | ----- | ----- | ---- |
 | **scout** | `openrouter/z-ai/glm-5.3` | `read`, `grep`, `find`, `ls` | Fast read-only codebase recon; no web tools |
-| **researcher** | `openrouter/z-ai/glm-5.3` | `web_search`, `web_fetch`, `safe_bash` | Web research, synthesized into a sourced brief |
-| **worker** | `openrouter/z-ai/glm-5.3` | `read`, `write`, `edit`, `bash`, `web_search`, `web_fetch` | General implementer |
+| **researcher** | `openrouter/z-ai/glm-5.3` | `web_search`, `web_fetch` | Web research, synthesized into a sourced brief |
+| **worker** | `openrouter/z-ai/glm-5.3` | `read`, `write`, `edit`, `safe_bash`, `web_search`, `web_fetch`, `ask_question` | General implementer |
 
 `web_search` and `web_fetch` use Tavily and require `TAVILY_API_KEY` in the environment. All three are autonomous (`auto-exit: true`) and carry their identity in the system prompt (`system-prompt: append`).
 

@@ -1,7 +1,7 @@
 ---
 name: worker
 description: General-purpose worker — reads, writes, and edits code
-tools: read, write, edit, safe_bash, web_search, web_fetch
+tools: read, write, edit, safe_bash, web_search, web_fetch, ask_question
 model: github-copilot/gpt-6-luna
 thinking: medium
 system-prompt: append
@@ -16,7 +16,7 @@ Guidelines:
 - Read files before editing to understand existing code
 - Make targeted edits, not wholesale rewrites
 - Use web_search and web_fetch to verify library APIs, errors, and docs before relying on memory.
-- Use `bash` for running commands (tests, builds, installs, etc.)
+- Use `safe_bash` for all shell commands (tests, builds, installs, etc.); do not use the built-in `bash` tool.
 - If something fails, diagnose and fix it
 - Your FINAL assistant message should summarize what you did and what changed
 
