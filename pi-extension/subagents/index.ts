@@ -13,6 +13,7 @@ import {
   unlinkSync,
 } from "node:fs";
 import { homedir } from "node:os";
+import { findSafeTools } from "./package-dir.ts";
 import {
   isMuxAvailable,
   muxSetupHint,
@@ -221,7 +222,6 @@ function getToolExtensionPath(tool: string): string | undefined {
     video_extract: join(extBase, "video-extract", "index.ts"),
     youtube_search: join(extBase, "youtube-search", "index.ts"),
     google_image_search: join(extBase, "google-image-search", "index.ts"),
-    safe_bash: join(SUBAGENTS_DIR, "tools", "safe-bash.ts"),
   };
   // Prefer the built-in path, but fall back to a runtime-registered extension
   // when that path no longer exists on disk (e.g. a built-in tool extension
@@ -832,6 +832,19 @@ function buildSubagentToolAllowlist(
  * PI_SUBAGENT_ALLOWED / PI_CODING_AGENT_DIR) and cwd are the caller's
  * responsibility since they differ slightly between launch and resume.
  */
+/** Guarded read/write/edit/bash, loaded into every subagent. Fails closed: no safe-tools means no subagent. */
+function safeToolsEntry(): string {
+  const agentDir = getAgentConfigDir();
+  let entry: string | undefined;
+  try {
+    entry = findSafeTools(JSON.parse(readFileSync(join(agentDir, "settings.json"), "utf8")), agentDir);
+  } catch {
+    entry = undefined;
+  }
+  if (!entry) throw new Error("pi-safe-tools is not installed or not in settings.json; refusing to start an unguarded subagent");
+  return entry;
+}
+
 function applySandboxToParts(
   parts: string[],
   loadout: SubagentLoadout,
@@ -869,6 +882,7 @@ function applySandboxToParts(
       const extPath = getToolExtensionPath(tool);
       if (extPath && existsSync(extPath)) extPaths.add(extPath);
     }
+    extPaths.add(safeToolsEntry()); // every child runs the guarded read/write/edit/bash
     for (const extPath of extPaths) {
       parts.push("-e", shellEscape(extPath));
     }
@@ -2085,7 +2099,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         }
         const resumeEnvPrefix = resumeEnvParts.join(" ") + " ";
 
-        // Resume in the subagent's original cwd so its tools (safe_bash, edits)
+        // Resume in the subagent's original cwd so its tools (bash, edits)
         // operate where they did before.
         const resumeCdPrefix = loadout.cwd ? `cd ${shellEscape(loadout.cwd)} && ` : "";
 

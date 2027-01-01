@@ -78,7 +78,7 @@ If the reply arrives while the sub-agent is still mid-turn, it is absorbed into 
 | ----- | ----- | ----- | ---- |
 | **scout** | `openrouter/z-ai/glm-5.3` | `read`, `grep`, `find`, `ls` | Fast read-only codebase recon; no web tools |
 | **researcher** | `openrouter/z-ai/glm-5.3` | `web_search`, `web_fetch` | Web research, synthesized into a sourced brief |
-| **worker** | `openrouter/z-ai/glm-5.3` | `read`, `write`, `edit`, `safe_bash`, `web_search`, `web_fetch`, `ask_question` | General implementer |
+| **worker** | `openrouter/z-ai/glm-5.3` | `read`, `write`, `edit`, `bash`, `web_search`, `web_fetch`, `ask_question` | General implementer |
 
 `web_search` and `web_fetch` use Tavily and require `TAVILY_API_KEY` in the environment. All three are autonomous (`auto-exit: true`) and carry their identity in the system prompt (`system-prompt: append`).
 
@@ -92,7 +92,7 @@ name: my-agent
 description: Does something specific
 model: openrouter/z-ai/glm-5.3
 thinking: medium
-tools: read, edit, write, safe_bash, web_search
+tools: read, edit, write, bash, web_search
 session-mode: lineage-only
 auto-exit: true
 ---
@@ -108,7 +108,7 @@ You are a specialized agent that does X...
 | `description` | string | Shown in `subagents_list` |
 | `model` | string | Default model |
 | `thinking` | string | `minimal`, `low`, `medium`, or `high` |
-| `tools` | string | Strict tool allowlist. Built-ins: `read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`. Extension-backed: `web_search`, `web_fetch`, `safe_bash`, `video_extract`, `youtube_search`, `google_image_search`. Only the extensions backing the listed tools are loaded into the child |
+| `tools` | string | Strict tool allowlist. Built-ins: `read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`. Guarded `read`, `write`, `edit`, and `bash` are provided to every child by the safe-tools extension. Other extension-backed tools include `web_search`, `web_fetch`, `video_extract`, `youtube_search`, and `google_image_search`; only those backing listed tools are loaded into the child |
 | `skills` | string | Comma-separated skill names to auto-load |
 | `session-mode` | string | `standalone` (default), `lineage-only`, or `fork` — see below |
 | `system-prompt` | string | `append` or `replace`: pass the body as the child's `--append-system-prompt` / `--system-prompt`. Omit and the body is prepended to the task prompt instead |

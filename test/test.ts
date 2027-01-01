@@ -326,7 +326,7 @@ describe("session.ts", () => {
   describe("subagent loadout snapshot", () => {
     const sample: SubagentLoadout = {
       agent: "worker",
-      toolAllowlist: "read,write,edit,safe_bash,web_search,subagent,ask_question",
+      toolAllowlist: "read,write,edit,bash,web_search,subagent,ask_question",
       model: "openrouter/z-ai/glm-5.2",
       thinking: "medium",
       systemPromptMode: "append",
@@ -1183,14 +1183,13 @@ describe("subagent discovery", () => {
 
     const allowlist = testApi.buildSubagentToolAllowlist(worker.tools);
     const tools = new Set((allowlist ?? "").split(","));
-    assert.equal(tools.has("safe_bash"), true, "worker must be granted safe_bash");
-    assert.equal(tools.has("bash"), false, "worker must not be granted the built-in bash tool");
+    assert.equal(tools.has("bash"), true, "worker must be granted guarded bash");
     for (const t of ["subagent", "subagent_message", "subagents_list"]) {
       assert.equal(tools.has(t), false, `worker must not have spawning tool ${t}`);
     }
   });
 
-  it("bundled agents allow shell tools they instruct using, and never allow built-in bash", () => {
+  it("bundled agents allow the shell tools they instruct using", () => {
     const agentsDir = join(dirname(fileURLToPath(import.meta.url)), "../agents");
     for (const file of readdirSync(agentsDir).filter((file) => file.endsWith(".md"))) {
       const name = file.slice(0, -3);
@@ -1198,10 +1197,8 @@ describe("subagent discovery", () => {
       assert.ok(definition, `expected bundled agent ${name} to be discoverable`);
 
       const tools = new Set((testApi.buildSubagentToolAllowlist(definition.tools) ?? "").split(","));
-      assert.equal(tools.has("bash"), false, `${name} must not allow built-in bash`);
-
       const body = readFileSync(join(agentsDir, file), "utf8").replace(/^---[\s\S]*?---\s*/, "");
-      const shellTools = [...body.matchAll(/\bUse\s+`?(safe_bash|bash)`?\s+(?:for|to)\b[^.\n]*(?:shell|command)/gi)];
+      const shellTools = [...body.matchAll(/\bUse\s+`?(bash)`?\s+(?:for|to)\b[^.\n]*(?:shell|command)/gi)];
       for (const [, tool] of shellTools) {
         assert.equal(tools.has(tool), true, `${name} references ${tool} for shell use but does not allow it`);
       }
@@ -1221,7 +1218,7 @@ describe("subagent discovery", () => {
     assert.equal(testApi.getToolExtensionPath("bash"), undefined);
     assert.ok(testApi.getToolExtensionPath("web_search")?.endsWith("@tavily/pi-extension/index.ts"));
     assert.ok(testApi.getToolExtensionPath("web_fetch")?.endsWith("@tavily/pi-extension/index.ts"));
-    assert.ok(testApi.getToolExtensionPath("safe_bash")?.endsWith("tools/safe-bash.ts"));
+    assert.equal(testApi.getToolExtensionPath("removed_tool"), undefined);
     // Spawning tools are registered by this extension itself.
     assert.ok(testApi.getToolExtensionPath("subagent")?.endsWith("index.ts"));
   });
@@ -1302,7 +1299,7 @@ describe("subagent discovery", () => {
         parts,
         {
           agent: "worker",
-          toolAllowlist: "read,write,safe_bash",
+          toolAllowlist: "read,write,bash",
           model: "openrouter/z-ai/glm-5.2",
           thinking: "medium",
           systemPromptMode: "append",
@@ -1326,7 +1323,7 @@ describe("subagent discovery", () => {
       assert.ok(toolsIdx >= 0, "expected --tools");
       // The value is shell-escaped (single-quoted) before joining.
       assert.ok(
-        parts[toolsIdx + 1].includes("read,write,safe_bash"),
+        parts[toolsIdx + 1].includes("read,write,bash"),
         "expected the tool allowlist as the --tools value",
       );
     });
