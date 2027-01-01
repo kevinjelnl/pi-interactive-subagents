@@ -821,17 +821,6 @@ function buildSubagentToolAllowlist(
   return [...allow].join(",");
 }
 
-/**
- * Apply a loadout snapshot's sandbox to a pi command's `parts` array: model,
- * identity (system prompt), and the default-deny tool/extension restriction
- * (`--no-extensions` + `--tools` + one `-e` per tool-backing extension).
- *
- * This is the single source of truth for reconstructing a subagent's sandbox,
- * used both by the initial `launchSubagent` and by the `subagent_message`
- * resume path so the two can never drift. Env vars (PI_SUBAGENT_AGENT /
- * PI_SUBAGENT_ALLOWED / PI_CODING_AGENT_DIR) and cwd are the caller's
- * responsibility since they differ slightly between launch and resume.
- */
 /** Guarded read/write/edit/bash, loaded into every subagent. Fails closed: no safe-tools means no subagent. */
 function safeToolsEntry(): string {
   const agentDir = getAgentConfigDir();
@@ -845,6 +834,17 @@ function safeToolsEntry(): string {
   return entry;
 }
 
+/**
+ * Apply a loadout snapshot's sandbox to a pi command's `parts` array: model,
+ * identity (system prompt), and the default-deny tool/extension restriction
+ * (`--no-extensions` + `--tools` + one `-e` per tool-backing extension).
+ *
+ * This is the single source of truth for reconstructing a subagent's sandbox,
+ * used both by the initial `launchSubagent` and by the `subagent_message`
+ * resume path so the two can never drift. Env vars (PI_SUBAGENT_AGENT /
+ * PI_SUBAGENT_ALLOWED / PI_CODING_AGENT_DIR) and cwd are the caller's
+ * responsibility since they differ slightly between launch and resume.
+ */
 function applySandboxToParts(
   parts: string[],
   loadout: SubagentLoadout,
